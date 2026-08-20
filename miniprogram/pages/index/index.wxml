@@ -1,0 +1,6 @@
+<!--
+  把 src 改成你部署后的 HTTPS 域名首页，例如：
+  https://yourdomain.com/
+-->
+<web-view src="https://example.com/"></web-view>
+

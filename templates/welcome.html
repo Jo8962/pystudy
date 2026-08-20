@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>添加旅行记录 - 点亮你的旅行回忆</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #d9f1ff, #b5e4ff);
+            color: #1a2a4a;
+            padding: 2rem 1rem;
+        }
+
+        /* ===== 背景图片容器 ===== */
+        .bg-image {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+        }
+
+        .bg-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.18;
+            filter: blur(4px) brightness(0.85);
+        }
+
+        /* ===== 表单卡片 ===== */
+        .card {
+            width: min(600px, 100%);
+            padding: 2.5rem 3rem;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.94);
+            box-shadow: 0 12px 32px rgba(132, 183, 255, 0.25);
+            backdrop-filter: blur(5px);
+            transition: transform 0.35s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+        }
+
+        .card h1 {
+            margin: 0 0 0.5rem;
+            font-size: 1.9rem;
+            text-align: center;
+            color: #0f3d72;
+            letter-spacing: 0.6px;
+        }
+
+        .card p {
+            margin: 0 0 2rem;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #486284;
+        }
+
+        /* ===== 表单字段 ===== */
+        .form-field {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-field label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.96rem;
+            color: #334155;
+            font-weight: 500;
+        }
+
+        .form-field input[type="text"],
+        .form-field input[type="date"],
+        .form-field textarea {
+            width: 100%;
+            padding: 0.78rem 1rem;
+            border: 1.6px solid rgba(50, 204, 188, 0.35);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.95);
+            font-size: 1rem;
+            color: #1a2a4a;
+            outline: none;
+            transition: border 0.25s ease, box-shadow 0.25s ease;
+            font-family: inherit;
+        }
+
+        .form-field textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .form-field input:focus,
+        .form-field textarea:focus {
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.16);
+        }
+
+        /* 搜索按钮样式 */
+        #search-btn:hover {
+            background: #4f9ef8 !important;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(96, 165, 250, 0.3);
+        }
+
+        #search-btn:active {
+            transform: translateY(0);
+        }
+
+        #search-btn:disabled {
+            background: #94a3b8 !important;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* ===== 按钮区域 ===== */
+        .actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .btn-primary {
+            flex: 1;
+            padding: 0.8rem 1.1rem;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #7dd3fc, #60a5fa);
+            color: #08345c;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 14px 24px rgba(125, 211, 252, 0.28);
+        }
+
+        .btn-secondary {
+            padding: 0.8rem 1.5rem;
+            border: 1.6px solid #60a5fa;
+            border-radius: 12px;
+            background: transparent;
+            color: #2563eb;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(96, 165, 250, 0.1);
+            color: #1d4ed8;
+        }
+
+        /* ===== 地图样式 ===== */
+        #map-container {
+            position: relative;
+        }
+
+        .map-tip {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #334155;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+        }
+
+        /* ===== 响应式设计 ===== */
+        @media (max-width: 500px) {
+            .card {
+                padding: 2rem 1.5rem;
+            }
+            .actions {
+                flex-direction: column;
+            }
+            #map-container {
+                height: 300px;
+            }
+        }
+    </style>
+    <!-- 高德地图API -->
+    <script type="text/javascript">
+        // 配置安全密钥（如果Key启用了安全密钥，需要配置此项）
+        window._AMapSecurityConfig = {
+            securityJsCode: '20b694e9d37fdb0c42a3e06b29bf396d'  // 请替换为您的安全密钥（JS Code）
+        };
+    </script>
+    <script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key=b8de2d3257be4f0a5462986adf92ccf2&plugin=AMap.Geocoder,AMap.AutoComplete,AMap.PlaceSearch"></script>
+</head>
+<body>
+    <!-- 背景图片层 -->
+    <div class="bg-image">
+        <img src="{{ url_for('static', filename='2.png') }}" alt="背景">
+    </div>
+
+    <!-- 表单卡片 -->
+    <div class="card">
+        <h1>添加旅行记录</h1>
+        <p>记录你的美好旅程，点亮旅行回忆</p>
+
+        <form action="/welcome" method="POST" enctype="multipart/form-data">
+            <div class="form-field">
+                <label for="title">标题 *</label>
+                <input type="text" id="title" name="title" placeholder="例如：2024年春节云南之旅" required>
+            </div>
+
+            <div class="form-field">
+                <label for="destination">目的地</label>
+                <div style="display: flex; gap: 0.5rem; align-items: stretch;">
+                    <input type="text" id="destination" name="destination" placeholder="例如：云南大理" style="flex: 1; padding: 0.78rem 1rem; border: 1.6px solid rgba(50, 204, 188, 0.35); border-radius: 12px; background: rgba(255, 255, 255, 0.95); font-size: 1rem; color: #1a2a4a; outline: none; transition: border 0.25s ease, box-shadow 0.25s ease;">
+                    <button type="button" id="search-btn" style="padding: 0.78rem 1.2rem; border: 1.6px solid #60a5fa; border-radius: 12px; background: #60a5fa; color: white; cursor: pointer; font-weight: 500; white-space: nowrap; display: inline-block; transition: background 0.2s ease, transform 0.2s ease;">搜索</button>
+                </div>
+                <small style="color: #666; font-size: 0.85rem; display: block; margin-top: 0.3rem;">
+                    💡 使用提示：<br>
+                    1. 输入地址后点击"搜索"按钮在地图上定位<br>
+                    2. 或直接点击地图选择位置<br>
+                    3. 如果搜索失败，您也可以直接输入目的地名称并保存（无需坐标）<br>
+
+                </small>
+            </div>
+
+            <!-- 高德地图容器 -->
+            <div class="form-field">
+                <label>选择位置（点击地图或搜索地址）</label>
+                <div id="map-container" style="width: 100%; height: 400px; border-radius: 12px; overflow: hidden; border: 1.6px solid rgba(50, 204, 188, 0.35);"></div>
+                <small style="color: #666; font-size: 0.85rem; display: block; margin-top: 0.3rem;">
+                    📍 点击地图上的位置可以自动获取坐标，或使用搜索功能定位
+                </small>
+            </div>
+
+            <div class="form-field">
+                <label for="start_date">开始日期</label>
+                <input type="date" id="start_date" name="start_date">
+            </div>
+
+            <div class="form-field">
+                <label for="end_date">结束日期</label>
+                <input type="date" id="end_date" name="end_date">
+            </div>
+
+            <div class="form-field">
+                <label for="description">旅行描述</label>
+                <textarea id="description" name="description" placeholder="记录你的旅行见闻、感受、美食、景点..."></textarea>
+            </div>
+
+            <div class="form-field">
+                <label for="img">上传图片/视频（可选）</label>
+                <input type="file" id="img" name="img" accept="image/*,video/*">
+                <small style="color: #666; font-size: 0.85rem; display: block; margin-top: 0.3rem;">
+                    支持 jpg、png、gif、mp4 等格式
+                </small>
+            </div>
+
+            <!-- 隐藏字段：用于存储地图坐标 -->
+            <input type="hidden" id="latitude" name="latitude">
+            <input type="hidden" id="longitude" name="longitude">
+
+            <div class="actions">
+                <button type="submit" class="btn-primary">保存旅行记录</button>
+                <a href="{{ url_for('trips') }}" class="btn-secondary">返回列表</a>
+            </div>
+        </form>
+    </div>
+
+    <script type="text/javascript">
+        // 确保搜索按钮立即可见
+        (function() {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function() {
+                    const searchBtn = document.getElementById('search-btn');
+                    if (searchBtn) {
+                        searchBtn.style.display = 'inline-block';
+                        searchBtn.style.visibility = 'visible';
+                        searchBtn.style.opacity = '1';
+                    }
+                });
+            } else {
+                const searchBtn = document.getElementById('search-btn');
+                if (searchBtn) {
+                    searchBtn.style.display = 'inline-block';
+                    searchBtn.style.visibility = 'visible';
+                    searchBtn.style.opacity = '1';
+                }
+            }
+        })();
+
+        // 初始化地图
+        let map;
+        let marker;
+        let geocoder;
+        let placeSearch;
+        let autoComplete;
+
+        // 搜索缓存
+        const searchCache = new Map();
+
+        // 防抖函数
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        // 确保搜索按钮可见
+        function ensureSearchButtonVisible() {
+            const searchBtn = document.getElementById('search-btn');
+            if (searchBtn) {
+                searchBtn.style.display = 'inline-block';
+                searchBtn.style.visibility = 'visible';
+                searchBtn.style.opacity = '1';
+                console.log('搜索按钮已确保可见');
+            }
+        }
+
+        // 初始化地图
+        function initMap() {
+            console.log('开始初始化地图...');
+
+            // 确保搜索按钮可见
+            ensureSearchButtonVisible();
+
+            // 显示加载提示
+            const mapContainer = document.getElementById('map-container');
+            mapContainer.innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">正在加载地图...</div>';
+
+            try {
+                // 创建地图实例
+                map = new AMap.Map('map-container', {
+                    zoom: 13,
+                    center: [116.397428, 39.90923], // 默认北京
+                    viewMode: '3D'
+                });
+
+                console.log('地图实例创建成功');
+
+                // 添加地图加载错误监听
+                map.on('error', function(e) {
+                    console.error('地图加载错误:', e);
+                    if (e && e.message) {
+                        alert('地图加载错误: ' + e.message + '\n\n请检查网络连接或API Key配置。');
+                    }
+                });
+
+            } catch (error) {
+                console.error('地图创建失败:', error);
+                mapContainer.innerHTML =
+                    '<div style="padding: 20px; text-align: center; color: #ff6b6b; background: rgba(255,255,255,0.9); border-radius: 12px;">' +
+                    '<p style="margin: 0; font-weight: bold;">地图加载失败</p>' +
+                    '<p style="margin: 10px 0 0; font-size: 0.85rem;">错误: ' + (error.message || '未知错误') + '</p>' +
+                    '<p style="margin: 10px 0 0; font-size: 0.85rem;">请检查API Key配置或网络连接</p>' +
+                    '<p style="margin: 10px 0 0; font-size: 0.85rem;">提示：您仍可以直接输入目的地名称并保存</p>' +
+                    '</div>';
+                return;
+            }
+
+            // 创建地理编码实例（JS API方式）
+            try {
+                geocoder = new AMap.Geocoder({
+                    city: '全国',
+                    timeout: 10000  // 设置超时时间
+                });
+                console.log('Geocoder创建成功');
+            } catch (e) {
+                console.error('Geocoder创建失败:', e);
+                geocoder = null;
+                alert('地理编码服务初始化失败，部分功能可能不可用。\n您仍可以直接输入目的地名称。');
+            }
+
+            // 创建地点搜索实例（用于快速搜索）
+            try {
+                placeSearch = new AMap.PlaceSearch({
+                    city: '全国',
+                    map: map,
+                    pageSize: 10,  // 增加搜索结果数量
+                    pageIndex: 1,
+                    citylimit: false  // 不限制城市
+                });
+                console.log('PlaceSearch创建成功');
+            } catch (e) {
+                console.error('PlaceSearch创建失败:', e);
+                placeSearch = null;
+                console.warn('地点搜索服务初始化失败，将使用备用搜索方法');
+            }
+
+            // 创建自动完成实例（用于输入提示）
+            try {
+                autoComplete = new AMap.AutoComplete({
+                    city: '全国',
+                    citylimit: false  // 不限制城市
+                });
+                console.log('AutoComplete创建成功');
+            } catch (e) {
+                console.error('AutoComplete创建失败:', e);
+                autoComplete = null;
+                console.warn('自动完成服务初始化失败，输入提示功能不可用');
+            }
+
+            // 地图加载完成事件
+            map.on('complete', function() {
+                console.log('地图加载完成');
+            });
+
+            // 获取附近POI作为备用方案（简化版本，不依赖可能不存在的方法）
+            function getNearbyPOI(lng, lat) {
+                // 如果逆地理编码失败，直接让用户手动输入
+                // 不清空输入框，保留用户可能已经输入的内容
+                const currentValue = document.getElementById('destination').value;
+                if (!currentValue) {
+                    // 如果输入框为空，提示用户输入
+                    addMarker(lng, lat, '请手动输入地址');
+                } else {
+                    // 如果用户已经输入了内容，使用用户输入的内容
+                    addMarker(lng, lat, currentValue);
+                }
+                console.log('逆地理编码失败，请手动输入地址或使用搜索功能');
+            }
+
+            // 添加地图点击事件
+            map.on('click', function(e) {
+                const lng = e.lnglat.getLng();
+                const lat = e.lnglat.getLat();
+
+                // 更新隐藏字段
+                document.getElementById('latitude').value = lat;
+                document.getElementById('longitude').value = lng;
+
+                // 先添加标记（显示位置）
+                addMarker(lng, lat, '正在获取地址...');
+
+                // 逆地理编码：根据坐标获取地址
+                if (!geocoder) {
+                    console.warn('Geocoder未初始化，无法获取地址');
+                    addMarker(lng, lat, '请手动输入地址');
+                    return;
+                }
+
+                // 设置超时处理
+                let geocodeTimeout = setTimeout(function() {
+                    console.warn('逆地理编码超时');
+                    addMarker(lng, lat, '位置已选择，请手动输入地址');
+                }, 10000);  // 10秒超时
+
+                geocoder.getAddress([lng, lat], function(status, result) {
+                    clearTimeout(geocodeTimeout);
+                    let address = '';
+                    console.log('逆地理编码结果:', status, result);
+
+                    if (status === 'complete' && result && result.info === 'OK' && result.regeocode) {
+                        const regeocode = result.regeocode;
+
+                        // 优先使用完整地址
+                        if (regeocode.formattedAddress) {
+                            address = regeocode.formattedAddress;
+                        }
+                        // 如果没有完整地址，尝试组合地址组件
+                        else if (regeocode.addressComponent) {
+                            const addr = regeocode.addressComponent;
+                            // 组合省市区街道等信息
+                            const parts = [];
+                            if (addr.province) parts.push(addr.province);
+                            if (addr.city) parts.push(addr.city);
+                            if (addr.district) parts.push(addr.district);
+                            if (addr.township) parts.push(addr.township);
+                            if (addr.street) parts.push(addr.street);
+                            if (addr.streetNumber) parts.push(addr.streetNumber);
+
+                            address = parts.join('');
+
+                            // 如果还是没有地址，使用区县+街道
+                            if (!address && addr.district && addr.street) {
+                                address = addr.district + addr.street;
+                            }
+                            // 如果还是没有，至少使用城市+区县
+                            if (!address && addr.city && addr.district) {
+                                address = addr.city + addr.district;
+                            }
+                            // 如果还是没有，至少使用区县
+                            if (!address && addr.district) {
+                                address = addr.district;
+                            }
+                        }
+
+                        // 如果成功获取到地址
+                        if (address) {
+                            document.getElementById('destination').value = address;
+                            addMarker(lng, lat, address);
+                            console.log('成功获取地址:', address);
+                        } else {
+                            // 如果所有方式都失败，使用备用方案：使用附近POI
+                            console.warn('无法从逆地理编码获取地址，使用备用方案');
+                            getNearbyPOI(lng, lat);
+                        }
+                    } else {
+                        // 如果逆地理编码完全失败，检查是否是API Key问题
+                        if (result && result.info) {
+                            // 检查各种API Key错误类型
+                            const isKeyError = result.info === 'INVALID_USER_SCODE' ||
+                                             result.info === 'INVALID_USER_KEY' ||
+                                             result.info === 'USERKEY_PLAT_NOMATCH' ||
+                                             (typeof result.info === 'string' && result.info.includes('INVALID_USER')) ||
+                                             (typeof result.info === 'string' && result.info.includes('USERKEY'));
+
+                            if (isKeyError) {
+                                console.error('API Key错误:', result.info);
+                                addMarker(lng, lat, '位置已选择（坐标: ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '）');
+
+                                // 根据不同的错误类型提供不同的提示
+                                let errorMsg = '';
+                                if (result.info === 'USERKEY_PLAT_NOMATCH') {
+                                    errorMsg = 'API Key平台类型不匹配（USERKEY_PLAT_NOMATCH）\n\n' +
+                                        '问题原因：\n' +
+                                        '当前API Key不是为"Web端"平台创建的\n' +
+                                        '可能是为Android、iOS或其他平台创建的Key\n\n' +
+                                        '解决方法：\n' +
+                                        '1. 在高德控制台创建一个新的"Web端"应用\n' +
+                                        '2. 获取新的Web端API Key\n' +
+                                        '3. 在代码中替换API Key\n' +
+                                        '4. 确保新Key已启用"Web服务API"和"Web端JS API"\n\n' +
+                                        '临时方案：\n' +
+                                        '点击地图选择位置后，手动输入目的地名称即可保存';
+                                } else {
+                                    errorMsg = '地图API Key配置错误（' + result.info + '），无法自动获取地址。\n\n' +
+                                        '可能的原因：\n' +
+                                        '1. API Key无效或已过期\n' +
+                                        '2. 未启用"Web服务API"和"Web端JS API"服务\n' +
+                                        '3. 安全密钥（SCODE）配置不正确\n\n' +
+                                        '解决方法：\n' +
+                                        '1. 点击地图选择位置后，手动输入目的地名称\n' +
+                                        '2. 访问 https://console.amap.com/dev/key/app 检查并更新API Key\n' +
+                                        '3. 确保已启用"Web服务API"和"Web端JS API"\n\n' +
+                                        '提示：即使无法自动获取地址，您也可以直接输入目的地名称并保存。';
+                                }
+
+                                // 只提示一次，不要频繁弹窗
+                                if (!window.apiKeyErrorShown) {
+                                    alert(errorMsg);
+                                    window.apiKeyErrorShown = true;
+                                }
+                            } else {
+                                console.warn('逆地理编码失败:', status, result.info);
+                                addMarker(lng, lat, '位置已选择，请手动输入地址');
+                            }
+                        } else {
+                            console.warn('逆地理编码失败，尝试使用备用方案:', status, result);
+                            addMarker(lng, lat, '位置已选择，请手动输入地址');
+                        }
+                    }
+                });
+            });
+
+            // 搜索按钮点击事件
+            document.getElementById('search-btn').addEventListener('click', function() {
+                searchDestination();
+            });
+
+            // 目的地输入框回车事件
+            document.getElementById('destination').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    searchDestination();
+                }
+            });
+
+            // 输入框输入事件 - 添加自动完成提示（防抖处理）
+            const destinationInput = document.getElementById('destination');
+            let autocompleteList = null;
+
+            // 创建自动完成下拉列表容器
+            const autocompleteContainer = document.createElement('div');
+            autocompleteContainer.id = 'autocomplete-list';
+            autocompleteContainer.style.cssText = 'position: absolute; background: white; border: 1px solid rgba(50, 204, 188, 0.35); border-radius: 8px; max-height: 200px; overflow-y: auto; z-index: 1000; display: none; width: calc(100% - 1.2rem); margin-top: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); top: 100%; left: 0;';
+            const destinationField = destinationInput.closest('.form-field') || destinationInput.parentElement;
+            destinationField.style.position = 'relative';
+            destinationField.appendChild(autocompleteContainer);
+
+            // 自动完成缓存（单独存储）
+            const autocompleteCache = new Map();
+
+            // 防抖的自动完成函数
+            const debouncedAutocomplete = debounce(function(value) {
+                if (value.length < 2) {
+                    autocompleteContainer.style.display = 'none';
+                    return;
+                }
+
+                // 检查自动完成是否可用
+                if (!autoComplete) {
+                    console.warn('AutoComplete未初始化，自动完成功能不可用');
+                    autocompleteContainer.style.display = 'none';
+                    return;
+                }
+
+                // 检查自动完成缓存
+                if (autocompleteCache.has(value)) {
+                    showAutocompleteResults(autocompleteCache.get(value));
+                    return;
+                }
+
+                autoComplete.search(value, function(status, result) {
+                    if (status === 'complete' && result.tips && result.tips.length > 0) {
+                        // 缓存自动完成结果
+                        autocompleteCache.set(value, result.tips);
+                        showAutocompleteResults(result.tips);
+                    } else {
+                        autocompleteContainer.style.display = 'none';
+                    }
+                });
+            }, 300);
+
+            destinationInput.addEventListener('input', function(e) {
+                const value = e.target.value.trim();
+                if (value) {
+                    debouncedAutocomplete(value);
+                } else {
+                    autocompleteContainer.style.display = 'none';
+                }
+            });
+
+            // 显示自动完成结果
+            function showAutocompleteResults(tips) {
+                autocompleteContainer.innerHTML = '';
+                if (tips.length === 0) {
+                    autocompleteContainer.style.display = 'none';
+                    return;
+                }
+
+                tips.slice(0, 5).forEach(function(tip) {
+                    const item = document.createElement('div');
+                    item.style.cssText = 'padding: 10px; cursor: pointer; border-bottom: 1px solid #f0f0f0;';
+                    item.textContent = tip.name + (tip.district ? ' - ' + tip.district : '');
+
+                    item.addEventListener('mouseenter', function() {
+                        this.style.background = '#f5f5f5';
+                    });
+                    item.addEventListener('mouseleave', function() {
+                        this.style.background = 'white';
+                    });
+
+                    item.addEventListener('click', function() {
+                        destinationInput.value = tip.name;
+                        autocompleteContainer.style.display = 'none';
+                        // 直接搜索选中的地点（使用位置信息，最快）
+                        if (tip.location) {
+                            searchDestinationFast(tip.name, tip.location);
+                        } else {
+                            // 如果没有位置信息，使用普通搜索
+                            searchDestination();
+                        }
+                    });
+
+                    autocompleteContainer.appendChild(item);
+                });
+                autocompleteContainer.style.display = 'block';
+            }
+
+            // 点击其他地方关闭自动完成列表
+            document.addEventListener('click', function(e) {
+                if (!destinationInput.contains(e.target) && !autocompleteContainer.contains(e.target)) {
+                    autocompleteContainer.style.display = 'none';
+                }
+            });
+        }
+
+        // 快速搜索（使用PlaceSearch，更快）
+        function searchDestinationFast(keyword, location, callback) {
+            if (location) {
+                // 如果已经有位置信息，直接使用（最快）
+                const lng = location.lng;
+                const lat = location.lat;
+                document.getElementById('latitude').value = lat;
+                document.getElementById('longitude').value = lng;
+                document.getElementById('destination').value = keyword;
+                map.setCenter([lng, lat]);
+                map.setZoom(15);
+                addMarker(lng, lat, keyword);
+
+                // 缓存结果
+                searchCache.set(keyword.toLowerCase(), { location: location, address: keyword });
+
+                if (callback) callback();
+                return;
+            }
+
+            // 检查服务是否可用
+            if (!placeSearch) {
+                console.warn('PlaceSearch未初始化，使用Geocoder');
+                searchDestinationFallback(keyword, callback);
+                return;
+            }
+
+            // 设置搜索超时
+            let searchTimeout = setTimeout(function() {
+                console.warn('PlaceSearch搜索超时，尝试备用方法');
+                searchDestinationFallback(keyword, callback);
+            }, 10000);  // 10秒超时
+
+            // 使用PlaceSearch搜索（比Geocoder快）
+            placeSearch.search(keyword, function(status, result) {
+                clearTimeout(searchTimeout);
+                console.log('PlaceSearch搜索结果:', status, result);
+
+                // 检查是否是API Key错误
+                const isKeyError = result && (
+                    result.info === 'INVALID_USER_SCODE' ||
+                    result.info === 'INVALID_USER_KEY' ||
+                    result.info === 'USERKEY_PLAT_NOMATCH' ||
+                    (typeof result.info === 'string' && result.info.includes('INVALID_USER')) ||
+                    (typeof result.info === 'string' && result.info.includes('USERKEY'))
+                );
+
+                if (isKeyError) {
+                    console.error('API Key错误，无法使用搜索功能:', result.info);
+                    if (!window.apiKeyErrorShown) {
+                        let errorMsg = '';
+                        if (result.info === 'USERKEY_PLAT_NOMATCH') {
+                            errorMsg = 'API Key平台类型不匹配（USERKEY_PLAT_NOMATCH）\n\n' +
+                                '问题原因：\n' +
+                                '当前API Key不是为"Web端"平台创建的\n' +
+                                '可能是为Android、iOS或其他平台创建的Key\n\n' +
+                                '解决方法：\n' +
+                                '1. 在高德控制台创建一个新的"Web端"应用\n' +
+                                '2. 获取新的Web端API Key\n' +
+                                '3. 在代码中替换API Key（trip_add.html 第202行）\n' +
+                                '4. 确保新Key已启用"Web服务API"和"Web端JS API"\n\n' +
+                                '临时方案：\n' +
+                                '直接手动输入目的地名称即可保存（无需坐标）';
+                        } else {
+                            errorMsg = '地图API Key配置错误（' + result.info + '）\n\n' +
+                                '可能的原因：\n' +
+                                '1. API Key无效或已过期\n' +
+                                '2. 未启用"Web服务API"和"Web端JS API"服务\n' +
+                                '3. 安全密钥（SCODE）配置不正确\n' +
+                                '4. 需要配置白名单\n\n' +
+                                '解决方法：\n' +
+                                '1. 访问 https://console.amap.com/dev/key/app 检查API Key\n' +
+                                '2. 确保已启用"Web服务API"和"Web端JS API"\n' +
+                                '3. 或直接手动输入目的地名称（无需坐标也可保存）\n\n' +
+                                '提示：即使无法搜索，您也可以直接输入目的地名称并保存。';
+                        }
+                        alert(errorMsg);
+                        window.apiKeyErrorShown = true;
+                    }
+                    if (callback) callback();
+                    return;
+                }
+
+                if (status === 'complete' && result && result.poiList && result.poiList.pois && result.poiList.pois.length > 0) {
+                    const poi = result.poiList.pois[0];
+                    const lng = poi.location.lng;
+                    const lat = poi.location.lat;
+                    const address = poi.name + (poi.address ? ' - ' + poi.address : '');
+
+                    // 更新隐藏字段
+                    document.getElementById('latitude').value = lat;
+                    document.getElementById('longitude').value = lng;
+                    document.getElementById('destination').value = address;
+
+                    // 移动地图并添加标记
+                    map.setCenter([lng, lat]);
+                    map.setZoom(15);
+                    addMarker(lng, lat, address);
+
+                    console.log('搜索成功，找到位置:', address, '坐标:', lat, lng);
+
+                    // 缓存结果
+                    searchCache.set(keyword.toLowerCase(), {
+                        location: { lng: lng, lat: lat },
+                        address: address
+                    });
+
+                    if (callback) callback();
+                } else {
+                    console.warn('PlaceSearch未找到结果，状态:', status, '结果:', result);
+                    // 如果PlaceSearch失败，回退到Geocoder
+                    searchDestinationFallback(keyword, callback);
+                }
+            });
+        }
+
+        // 备用搜索方法（使用Geocoder）
+        function searchDestinationFallback(destination, callback) {
+            console.log('使用Geocoder搜索:', destination);
+
+            if (!geocoder) {
+                console.error('Geocoder未初始化，无法搜索');
+                alert('地图服务未正确初始化，搜索功能暂时不可用。\n请直接输入目的地名称并保存即可。');
+                if (callback) callback();
+                return;
+            }
+
+            // 设置搜索超时
+            let geocodeSearchTimeout = setTimeout(function() {
+                console.warn('Geocoder搜索超时');
+                alert('搜索超时，请尝试更详细的地址（例如：城市+地点）\n或者直接输入地址名称保存即可。');
+                if (callback) callback();
+            }, 10000);  // 10秒超时
+
+            geocoder.getLocation(destination, function(status, result) {
+                clearTimeout(geocodeSearchTimeout);
+                console.log('Geocoder搜索结果:', status, result);
+
+                // 检查是否是API Key错误
+                const isKeyError = result && (
+                    result.info === 'INVALID_USER_SCODE' ||
+                    result.info === 'INVALID_USER_KEY' ||
+                    result.info === 'USERKEY_PLAT_NOMATCH' ||
+                    (typeof result.info === 'string' && result.info.includes('INVALID_USER')) ||
+                    (typeof result.info === 'string' && result.info.includes('USERKEY'))
+                );
+
+                if (isKeyError) {
+                    console.error('API Key错误，无法使用Geocoder搜索:', result.info);
+                    if (!window.apiKeyErrorShown) {
+                        let errorMsg = '';
+                        if (result.info === 'USERKEY_PLAT_NOMATCH') {
+                            errorMsg = 'API Key平台类型不匹配（USERKEY_PLAT_NOMATCH）\n\n' +
+                                '问题原因：\n' +
+                                '当前API Key不是为"Web端"平台创建的\n' +
+                                '可能是为Android、iOS或其他平台创建的Key\n\n' +
+                                '解决方法：\n' +
+                                '1. 在高德控制台创建一个新的"Web端"应用\n' +
+                                '2. 获取新的Web端API Key\n' +
+                                '3. 在代码中替换API Key（trip_add.html 第202行）\n' +
+                                '4. 确保新Key已启用"Web服务API"和"Web端JS API"\n\n' +
+                                '临时方案：\n' +
+                                '直接手动输入目的地名称即可保存（无需坐标）';
+                        } else {
+                            errorMsg = '地图API Key配置错误（' + result.info + '）\n\n' +
+                                '可能的原因：\n' +
+                                '1. API Key无效或已过期\n' +
+                                '2. 未启用"Web服务API"和"Web端JS API"服务\n' +
+                                '3. 安全密钥（SCODE）配置不正确\n' +
+                                '4. 需要配置白名单\n\n' +
+                                '解决方法：\n' +
+                                '1. 访问 https://console.amap.com/dev/key/app 检查API Key\n' +
+                                '2. 确保已启用"Web服务API"和"Web端JS API"\n' +
+                                '3. 或直接手动输入目的地名称（无需坐标也可保存）\n\n' +
+                                '提示：即使无法搜索，您也可以直接输入目的地名称并保存。';
+                        }
+                        alert(errorMsg);
+                        window.apiKeyErrorShown = true;
+                    }
+                    if (callback) callback();
+                    return;
+                }
+
+                if (status === 'complete' && result && result.info === 'OK' && result.geocodes && result.geocodes.length > 0) {
+                    const geocode = result.geocodes[0];
+                    const location = geocode.location;
+                    const lng = location.lng;
+                    const lat = location.lat;
+
+                    // 优先使用完整地址
+                    let address = geocode.formattedAddress;
+
+                    // 如果没有完整地址，尝试使用其他地址字段
+                    if (!address && geocode.district && geocode.street) {
+                        address = geocode.district + geocode.street;
+                    }
+                    if (!address && geocode.city && geocode.district) {
+                        address = geocode.city + geocode.district;
+                    }
+                    if (!address) {
+                        address = destination;
+                    }
+
+                    // 更新隐藏字段
+                    document.getElementById('latitude').value = lat;
+                    document.getElementById('longitude').value = lng;
+                    document.getElementById('destination').value = address;
+
+                    // 移动地图并添加标记
+                    map.setCenter([lng, lat]);
+                    map.setZoom(15);
+                    addMarker(lng, lat, address);
+
+                    console.log('Geocoder搜索成功，找到位置:', address, '坐标:', lat, lng);
+
+                    // 缓存结果
+                    searchCache.set(destination.toLowerCase(), {
+                        location: { lng: lng, lat: lat },
+                        address: address
+                    });
+
+                    if (callback) callback();
+                    } else {
+                        console.warn('Geocoder搜索失败，状态:', status, '结果:', result);
+
+                        // 检查是否是API Key错误
+                        const isKeyError2 = result && (
+                            result.info === 'INVALID_USER_SCODE' ||
+                            result.info === 'INVALID_USER_KEY' ||
+                            result.info === 'USERKEY_PLAT_NOMATCH' ||
+                            (typeof result.info === 'string' && result.info.includes('INVALID_USER')) ||
+                            (typeof result.info === 'string' && result.info.includes('USERKEY'))
+                        );
+
+                        if (isKeyError2) {
+                            console.error('API Key错误，无法使用搜索功能:', result.info);
+                            if (!window.apiKeyErrorShown) {
+                                let errorMsg = '';
+                                if (result.info === 'USERKEY_PLAT_NOMATCH') {
+                                    errorMsg = 'API Key平台类型不匹配（USERKEY_PLAT_NOMATCH）\n\n' +
+                                        '问题原因：\n' +
+                                        '当前API Key不是为"Web端"平台创建的\n' +
+                                        '可能是为Android、iOS或其他平台创建的Key\n\n' +
+                                        '解决方法：\n' +
+                                        '1. 在高德控制台创建一个新的"Web端"应用\n' +
+                                        '2. 获取新的Web端API Key\n' +
+                                        '3. 在代码中替换API Key（trip_add.html 第202行）\n' +
+                                        '4. 确保新Key已启用"Web服务API"和"Web端JS API"\n\n' +
+                                        '临时方案：\n' +
+                                        '直接手动输入目的地名称即可保存（无需坐标）';
+                                } else {
+                                    errorMsg = '地图API Key配置错误（' + result.info + '）\n\n' +
+                                        '可能的原因：\n' +
+                                        '1. API Key无效或已过期\n' +
+                                        '2. 未启用"Web服务API"和"Web端JS API"服务\n' +
+                                        '3. 安全密钥（SCODE）配置不正确\n' +
+                                        '4. 需要配置白名单\n\n' +
+                                        '解决方法：\n' +
+                                        '1. 访问 https://console.amap.com/dev/key/app 检查API Key\n' +
+                                        '2. 确保已启用"Web服务API"和"Web端JS API"\n' +
+                                        '3. 或直接手动输入目的地名称（无需坐标也可保存）\n\n' +
+                                        '提示：即使无法搜索，您也可以直接输入目的地名称并保存。';
+                                }
+                                alert(errorMsg);
+                                window.apiKeyErrorShown = true;
+                            }
+                            if (callback) callback();
+                            return;
+                        }
+
+                        // 尝试使用AutoComplete获取建议
+                        if (!autoComplete) {
+                            alert('未找到该地址 "' + destination + '"\n\n建议：\n1. 尝试更详细的地址（例如：城市+地点）\n2. 或者直接输入地址名称保存即可\n3. 也可以点击地图选择位置');
+                            if (callback) callback();
+                            return;
+                        }
+
+                        autoComplete.search(destination, function(autoStatus, autoResult) {
+                            // 检查AutoComplete是否也有API Key错误
+                            const isAutoKeyError = autoResult && (
+                                autoResult.info === 'INVALID_USER_SCODE' ||
+                                autoResult.info === 'INVALID_USER_KEY' ||
+                                autoResult.info === 'USERKEY_PLAT_NOMATCH' ||
+                                (typeof autoResult.info === 'string' && autoResult.info.includes('INVALID_USER')) ||
+                                (typeof autoResult.info === 'string' && autoResult.info.includes('USERKEY'))
+                            );
+
+                            if (isAutoKeyError) {
+                                console.error('API Key错误，无法使用自动完成功能:', autoResult.info);
+                                if (!window.apiKeyErrorShown) {
+                                    let errorMsg = '';
+                                    if (autoResult.info === 'USERKEY_PLAT_NOMATCH') {
+                                        errorMsg = 'API Key平台类型不匹配（USERKEY_PLAT_NOMATCH）\n\n' +
+                                            '问题原因：\n' +
+                                            '当前API Key不是为"Web端"平台创建的\n' +
+                                            '可能是为Android、iOS或其他平台创建的Key\n\n' +
+                                            '解决方法：\n' +
+                                            '1. 在高德控制台创建一个新的"Web端"应用\n' +
+                                            '2. 获取新的Web端API Key\n' +
+                                            '3. 在代码中替换API Key（trip_add.html 第202行）\n' +
+                                            '4. 确保新Key已启用"Web服务API"和"Web端JS API"\n\n' +
+                                            '临时方案：\n' +
+                                            '直接手动输入目的地名称即可保存（无需坐标）';
+                                    } else {
+                                        errorMsg = '地图API Key配置错误（' + autoResult.info + '）\n\n' +
+                                            '可能的原因：\n' +
+                                            '1. API Key无效或已过期\n' +
+                                            '2. 未启用"Web服务API"和"Web端JS API"服务\n' +
+                                            '3. 安全密钥（SCODE）配置不正确\n' +
+                                            '4. 需要配置白名单\n\n' +
+                                            '解决方法：\n' +
+                                            '1. 访问 https://console.amap.com/dev/key/app 检查API Key\n' +
+                                            '2. 确保已启用"Web服务API"和"Web端JS API"\n' +
+                                            '3. 或直接手动输入目的地名称（无需坐标也可保存）\n\n' +
+                                            '提示：即使无法搜索，您也可以直接输入目的地名称并保存。';
+                                    }
+                                    alert(errorMsg);
+                                    window.apiKeyErrorShown = true;
+                                }
+                                if (callback) callback();
+                                return;
+                            }
+
+                            if (autoStatus === 'complete' && autoResult && autoResult.tips && autoResult.tips.length > 0) {
+                                // 使用第一个建议
+                                const tip = autoResult.tips[0];
+                                if (tip.location) {
+                                    const lng = tip.location.lng;
+                                    const lat = tip.location.lat;
+                                    document.getElementById('latitude').value = lat;
+                                    document.getElementById('longitude').value = lng;
+                                    document.getElementById('destination').value = tip.name;
+                                    map.setCenter([lng, lat]);
+                                    map.setZoom(15);
+                                    addMarker(lng, lat, tip.name);
+                                    console.log('AutoComplete找到建议位置:', tip.name, '坐标:', lat, lng);
+                                    if (callback) callback();
+                                } else {
+                                    alert('未找到该地址 "' + destination + '"\n\n建议：\n1. 尝试更详细的地址（例如：城市+地点）\n2. 或者直接输入地址名称保存即可\n3. 也可以点击地图选择位置');
+                                    if (callback) callback();
+                                }
+                            } else {
+                                alert('未找到该地址 "' + destination + '"\n\n建议：\n1. 尝试更详细的地址（例如：城市+地点）\n2. 或者直接输入地址名称保存即可\n3. 也可以点击地图选择位置');
+                                if (callback) callback();
+                            }
+                        });
+                    }
+            });
+        }
+
+        // 搜索目的地（主函数）
+        function searchDestination() {
+            const destination = document.getElementById('destination').value.trim();
+            if (!destination) {
+                alert('请输入目的地');
+                return;
+            }
+
+            // 显示加载状态
+            const searchBtn = document.getElementById('search-btn');
+            const originalText = searchBtn.textContent;
+            searchBtn.textContent = '搜索中...';
+            searchBtn.disabled = true;
+
+            // 恢复按钮状态的函数
+            const restoreButton = function() {
+                searchBtn.textContent = originalText;
+                searchBtn.disabled = false;
+            };
+
+            // 检查地图是否已初始化
+            if (!map) {
+                alert('地图尚未加载完成，请稍候再试');
+                restoreButton();
+                return;
+            }
+
+            // 检查缓存
+            const cacheKey = destination.toLowerCase();
+            if (searchCache.has(cacheKey)) {
+                const cachedResult = searchCache.get(cacheKey);
+                if (cachedResult.location) {
+                    // 使用缓存结果（最快）
+                    console.log('使用缓存结果:', cacheKey);
+                    searchDestinationFast(destination, cachedResult.location, restoreButton);
+                    return;
+                }
+            }
+
+            console.log('开始搜索目的地:', destination);
+            // 使用快速搜索方法
+            searchDestinationFast(destination, null, restoreButton);
+        }
+
+        // 添加标记（星号样式）
+        function addMarker(lng, lat, address) {
+            // 移除旧标记
+            if (marker) {
+                map.remove(marker);
+            }
+
+            // 创建自定义标记（星号）
+            const markerContent = `
+                <div style="
+                    width: 40px;
+                    height: 40px;
+                    background: #ff6b6b;
+                    border-radius: 50%;
+                    border: 3px solid white;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 20px;
+                    color: white;
+                    font-weight: bold;
+                ">★</div>
+            `;
+
+            // 创建信息窗口
+            const infoWindow = new AMap.InfoWindow({
+                content: `<div style="padding: 8px; font-size: 14px;">${address}</div>`,
+                offset: new AMap.Pixel(0, -30)
+            });
+
+            // 创建标记
+            marker = new AMap.Marker({
+                position: [lng, lat],
+                content: markerContent,
+                offset: new AMap.Pixel(-20, -20),
+                title: address
+            });
+
+            map.add(marker);
+
+            // 点击标记显示信息窗口
+            marker.on('click', function() {
+                infoWindow.open(map, marker.getPosition());
+            });
+
+            // 自动显示信息窗口
+            infoWindow.open(map, [lng, lat]);
+        }
+
+        // 页面加载完成后初始化地图
+        function initMapWhenReady() {
+            // 确保搜索按钮可见（在页面加载时）
+            ensureSearchButtonVisible();
+
+            // 检查是否加载了高德地图API
+            if (typeof AMap === 'undefined') {
+                // 等待一段时间后重试（可能是脚本还在加载）
+                setTimeout(function() {
+                    if (typeof AMap === 'undefined') {
+                        document.getElementById('map-container').innerHTML =
+                            '<div style="padding: 20px; text-align: center; color: #666; background: rgba(255,255,255,0.9); border-radius: 12px;">' +
+                            '<p style="margin: 0 0 10px; font-weight: bold;">地图加载失败</p>' +
+                            '<p style="margin: 0 0 10px; font-size: 0.9rem;">可能的原因：</p>' +
+                            '<ul style="text-align: left; display: inline-block; margin: 0; padding-left: 20px;">' +
+                            '<li>API Key 配置错误或无效</li>' +
+                            '<li>网络连接问题</li>' +
+                            '<li>API Key 使用限制已超限</li>' +
+                            '</ul>' +
+                            '<p style="margin: 10px 0 0;"><a href="https://console.amap.com/dev/key/app" target="_blank" style="color: #60a5fa;">检查 API Key 配置</a></p>' +
+                            '</div>';
+                        console.error('高德地图API未加载，请检查API Key配置');
+                    } else {
+                        initMap();
+                    }
+                }, 1000);
+                return;
+            }
+
+            try {
+                initMap();
+            } catch (error) {
+                console.error('地图初始化失败:', error);
+                document.getElementById('map-container').innerHTML =
+                    '<div style="padding: 20px; text-align: center; color: #ff6b6b; background: rgba(255,255,255,0.9); border-radius: 12px;">' +
+                    '<p style="margin: 0;">地图初始化失败，请刷新页面重试</p>' +
+                    '<p style="margin: 10px 0 0; font-size: 0.85rem; color: #666;">错误信息: ' + error.message + '</p>' +
+                    '</div>';
+            }
+        }
+
+        // 页面加载完成后初始化地图
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initMapWhenReady);
+        } else {
+            // 如果DOM已经加载完成，直接初始化
+            initMapWhenReady();
+        }
+    </script>
+</body>
+</html>
+

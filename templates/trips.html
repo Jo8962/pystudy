@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>我的旅行记录</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #d9f1ff, #b5e4ff);
+            color: #1a2a4a;
+        }
+
+        /* 背景图层 */
+        .bg-image {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+        }
+
+        .bg-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.18;
+            filter: blur(4px) brightness(0.85);
+        }
+
+        /* 页面容器 */
+        .page {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 2.5rem 1.5rem 3rem;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+        }
+
+        .page-title {
+            margin: 0;
+            font-size: 2rem;
+            color: #0f3d72;
+            letter-spacing: 0.5px;
+        }
+
+        .subtitle {
+            margin: 0.25rem 0 0;
+            font-size: 0.95rem;
+            color: #486284;
+        }
+
+        .btn-add {
+            padding: 0.65rem 1.1rem;
+            border-radius: 999px;
+            border: none;
+            background: linear-gradient(135deg, #7dd3fc, #60a5fa);
+            color: #08345c;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            box-shadow: 0 8px 16px rgba(125, 211, 252, 0.35);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .btn-add:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 12px 24px rgba(125, 211, 252, 0.45);
+        }
+
+        /* 记录列表 */
+        .trip-list {
+            margin-top: 1rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .trip-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 1.3rem 1.4rem 1.2rem;
+            box-shadow: 0 10px 24px rgba(148, 163, 184, 0.35);
+            backdrop-filter: blur(4px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .trip-card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(96, 165, 250, 0.12), transparent);
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+        }
+
+        .trip-card:hover::before {
+            opacity: 1;
+        }
+
+        .trip-title {
+            margin: 0 0 0.4rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .trip-destination {
+            margin: 0 0 0.4rem;
+            font-size: 0.95rem;
+            color: #2563eb;
+        }
+
+        .trip-dates {
+            margin: 0 0 0.55rem;
+            font-size: 0.85rem;
+            color: #64748b;
+        }
+
+        .trip-feeling {
+            margin: 0;
+            font-size: 0.9rem;
+            color: #4b5563;
+            line-height: 1.5;
+        }
+
+        /* 删除按钮样式 */
+        .trip-actions {
+            margin-top: 1rem;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .btn-delete {
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            border: none;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a6f);
+            color: white;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-delete:hover {
+            background: linear-gradient(135deg, #ee5a6f, #dc4a5a);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+        }
+
+        .empty-state {
+            margin-top: 2rem;
+            padding: 2rem 1.5rem;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.92);
+            box-shadow: 0 10px 24px rgba(148, 163, 184, 0.3);
+            text-align: center;
+            color: #475569;
+        }
+
+        .empty-state a {
+            color: #2563eb;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .empty-state a:hover {
+            text-decoration: underline;
+        }
+
+        /* 确认删除对话框样式 */
+        .confirm-dialog {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .confirm-dialog.show {
+            display: flex;
+        }
+
+        .confirm-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 16px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        }
+
+        .confirm-content h3 {
+            margin: 0 0 1rem;
+            color: #0f3d72;
+            font-size: 1.3rem;
+        }
+
+        .confirm-content p {
+            margin: 0 0 1.5rem;
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .confirm-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+        }
+
+        .btn-cancel {
+            padding: 0.7rem 1.5rem;
+            border-radius: 8px;
+            border: none;
+            background: #e0e0e0;
+            color: #333;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .btn-cancel:hover {
+            background: #d0d0d0;
+        }
+
+        .btn-confirm-delete {
+            padding: 0.7rem 1.5rem;
+            border-radius: 8px;
+            border: none;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a6f);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-confirm-delete:hover {
+            background: linear-gradient(135deg, #ee5a6f, #dc4a5a);
+            transform: translateY(-1px);
+        }
+
+        .btn-confirm-delete:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        @media (max-width: 600px) {
+            .page {
+                padding-inline: 1rem;
+            }
+            .page-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="bg-image">
+    <img src="{{ url_for('static', filename='3.png') }}" alt="背景">
+</div>
+
+<div class="page">
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">这是你的旅行记录</h1>
+            <p class="subtitle">把每一次出发都记录下来，回头看，满眼都是回忆。</p>
+        </div>
+        <a href="/welcome" class="btn-add">继续添加一条旅行</a>
+    </div>
+
+    {% if trips %}
+        <div class="trip-list">
+            {% for t in trips %}
+                <div class="trip-card" data-trip-id="{{ t.trip_id }}">
+                    <h3 class="trip-title">{{ t.title }}</h3>
+                    <p class="trip-destination">目的地：{{ t.destination or '未填写' }}</p>
+                    <p class="trip-dates">
+                        开始时间：{{ t.start_time or '未知' }}<br>
+                        结束时间：{{ t.stop_time or '未知' }}
+                    </p>
+                    <p class="trip-feeling">心情：{{ t.feeling or '暂无描述' }}</p>
+
+                    {# 显示媒体文件 #}
+                    {% if t.media_path %}
+                        {% if t.media_type == 'image' %}
+                            <img src="{{ url_for('static', filename=t.media_path) }}"
+                                 alt="旅行图片"
+                                 style="width:100%; max-height:240px; object-fit:cover; border-radius:10px; margin-top:8px;">
+                        {% elif t.media_type == 'video' %}
+                            <video src="{{ url_for('static', filename=t.media_path) }}"
+                                   controls
+                                   style="width:100%; max-height:260px; border-radius:10px; margin-top:8px;"></video>
+                        {% endif %}
+                    {% endif %}
+
+                    {# 删除按钮 #}
+                    <div class="trip-actions">
+                        <button class="btn-delete"
+                                data-trip-id="{{ t.trip_id }}"
+                                data-trip-title="{{ t.title }}"
+                                onclick="confirmDelete(this)">
+                            删除
+                        </button>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <p>你还没有旅行记录，去 <a href="/welcome">写一条</a> 吧！</p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- 确认删除对话框 -->
+<div id="confirmDialog" class="confirm-dialog">
+    <div class="confirm-content">
+        <h3>确认删除</h3>
+        <p id="confirmMessage">确定要删除这条旅行记录吗？此操作不可恢复。</p>
+        <div class="confirm-actions">
+            <button class="btn-cancel" onclick="closeConfirmDialog()">取消</button>
+            <button class="btn-confirm-delete" id="confirmDeleteBtn">确认删除</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 存储当前要删除的记录ID
+    let currentTripId = null;
+
+    // 显示确认删除对话框
+    function confirmDelete(button) {
+        const tripId = button.getAttribute('data-trip-id');
+        const tripTitle = button.getAttribute('data-trip-title');
+        currentTripId = tripId;
+        const message = `确定要删除旅行记录"${tripTitle}"吗？\n\n此操作不可恢复！`;
+        document.getElementById('confirmMessage').textContent = message;
+        document.getElementById('confirmDialog').classList.add('show');
+    }
+
+    // 关闭确认对话框
+    function closeConfirmDialog() {
+        document.getElementById('confirmDialog').classList.remove('show');
+        currentTripId = null;
+    }
+
+    // 确认删除按钮点击事件
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+        if (!currentTripId) return;
+
+        const btn = this;
+        const originalText = btn.textContent;
+        btn.textContent = '删除中...';
+        btn.disabled = true;
+
+        // 发送删除请求到后端
+        fetch(`/delete_trip/${currentTripId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(async response => {
+            // 检查响应状态
+            const contentType = response.headers.get('content-type');
+
+            // 尝试解析JSON
+            if (contentType && contentType.includes('application/json')) {
+                const data = await response.json();
+                return { ok: response.ok, status: response.status, data: data };
+            } else {
+                // 如果不是JSON，读取文本内容
+                const text = await response.text();
+                console.error('服务器返回了非JSON响应:', text.substring(0, 200));
+                return {
+                    ok: false,
+                    status: response.status,
+                    data: { success: false, error: '服务器返回格式错误' }
+                };
+            }
+        })
+        .then(result => {
+            if (result.ok && result.data.success) {
+                // 删除成功，移除对应的卡片
+                const card = document.querySelector(`[data-trip-id="${currentTripId}"]`);
+                if (card) {
+                    // 添加淡出动画
+                    card.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+                    card.style.opacity = '0';
+                    card.style.transform = 'scale(0.95)';
+
+                    setTimeout(() => {
+                        card.remove();
+
+                        // 检查是否还有记录
+                        const remainingCards = document.querySelectorAll('.trip-card');
+                        if (remainingCards.length === 0) {
+                            // 如果没有记录了，刷新页面显示空状态
+                            location.reload();
+                        }
+                    }, 300);
+                }
+                closeConfirmDialog();
+            } else {
+                // 处理错误
+                let errorMsg = '删除失败';
+                if (result.data && result.data.error) {
+                    errorMsg = result.data.error;
+                } else if (result.status === 401) {
+                    errorMsg = '未登录，请先登录';
+                } else if (result.status === 403) {
+                    errorMsg = '无权限删除此记录';
+                } else if (result.status === 500) {
+                    errorMsg = '服务器错误，请稍后重试';
+                }
+                alert(errorMsg);
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        })
+        .catch(error => {
+            console.error('删除错误:', error);
+            alert('删除失败，请稍后重试');
+            btn.textContent = originalText;
+            btn.disabled = false;
+        });
+    });
+
+    // 点击对话框背景关闭
+    document.getElementById('confirmDialog').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeConfirmDialog();
+        }
+    });
+
+    // ESC键关闭对话框
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeConfirmDialog();
+        }
+    });
+</script>
+</body>
+</html>
